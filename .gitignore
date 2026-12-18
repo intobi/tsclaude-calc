@@ -4,6 +4,8 @@ node_modules/
 dist/
 .angular/
 .DS_Store
+# macOS custom folder icon file (name ends with a carriage return)
+Icon[]
 .vscode/
 artifacts/
 .claude/settings.local.json
