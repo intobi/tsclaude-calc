@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 namespace Calculator.Tests.Api;
 
 /// <summary>Runs the real API pipeline against a throw-away SQLite database file.</summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>
+public sealed class ApiFactory(bool exposeResetToken = true) : WebApplicationFactory<Program>
 {
     private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"calculator-tests-{Guid.NewGuid():N}.db");
 
@@ -12,6 +12,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", $"Data Source={_databasePath};Pooling=False");
+        builder.UseSetting("PasswordReset:ExposeResetToken", exposeResetToken.ToString());
     }
 
     protected override void Dispose(bool disposing)

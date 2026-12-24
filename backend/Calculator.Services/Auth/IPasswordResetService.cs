@@ -6,7 +6,8 @@ namespace Calculator.Services.Auth;
 public interface IPasswordResetService
 {
     /// <summary>Issues a reset token for the account with <paramref name="email"/>.</summary>
-    /// <returns>The token and its expiry, or <see cref="PasswordResetTicket.NoAccount"/> for an unknown email.</returns>
+    /// <returns>The token and its expiry, or <see cref="PasswordResetTicket.NoAccount"/> for an unknown email
+    /// and whenever <see cref="Options.PasswordResetOptions.ExposeResetToken"/> is off.</returns>
     Task<PasswordResetTicket> RequestResetAsync(string email, CancellationToken cancellationToken = default);
 
     /// <summary>Checks a reset link before the user types a new password.</summary>

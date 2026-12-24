@@ -8,10 +8,11 @@ export const ORBITS_CHANNEL = 'orbits';
 export const HEARTBEAT_MS = 100;
 
 /**
- * A peer that stays silent this long is treated as closed. Generous on purpose: browsers
- * throttle timers in background tabs to about once per second.
+ * A peer that stays silent this long is treated as closed (closing normally says "bye" at once, so
+ * this only catches crashed tabs). Generous on purpose: Chrome throttles timers in tabs hidden for
+ * more than 5 minutes to once per minute.
  */
-export const PEER_TIMEOUT_MS = 3000;
+export const PEER_TIMEOUT_MS = 90_000;
 
 /** A sphere owned by another tab, in screen coordinates. */
 export interface Peer extends Point {
@@ -25,10 +26,15 @@ export interface TabChannel {
   onmessage: ((event: MessageEvent) => void) | null;
 }
 
-/** Where `pagehide` and `visibilitychange` are listened to (the window in the app). */
+/** Where `pagehide`, `pageshow` and `visibilitychange` are listened to (the window in the app). */
 export type PageEvents = Pick<Window, 'addEventListener' | 'removeEventListener'>;
 
 type TabMessage = { type: 'state'; id: string; x: number; y: number } | { type: 'bye'; id: string };
+
+/** Random tab id; unlike `crypto.randomUUID`, this also works on plain HTTP outside localhost. */
+function randomId(): string {
+  return Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16)).join('-');
+}
 
 function isTabMessage(data: unknown): data is TabMessage {
   if (typeof data !== 'object' || data === null) return false;
@@ -47,21 +53,22 @@ function isTabMessage(data: unknown): data is TabMessage {
 export class TabSync {
   private readonly peerMap = new Map<string, Peer & { seenAt: number }>();
   private readonly peerList = signal<Peer[]>([]);
-  private readonly heartbeat: ReturnType<typeof setInterval>;
+  private heartbeat?: ReturnType<typeof setInterval>;
+  /** `null` while the page is hidden for good, in the back/forward cache or destroyed. */
+  private channel: TabChannel | null = null;
   private position: Point | null = null;
-  private closed = false;
 
   /** The spheres of the other open tabs. */
   readonly peers: Signal<Peer[]> = this.peerList.asReadonly();
 
   constructor(
-    private readonly channel: TabChannel = new BroadcastChannel(ORBITS_CHANNEL),
+    private readonly openChannel: () => TabChannel = () => new BroadcastChannel(ORBITS_CHANNEL),
     private readonly page: PageEvents = window,
-    readonly id: string = crypto.randomUUID(),
+    readonly id: string = randomId(),
   ) {
-    this.channel.onmessage = (event) => this.receive(event.data);
-    this.heartbeat = setInterval(() => this.tick(), HEARTBEAT_MS);
+    this.connect();
     this.page.addEventListener('pagehide', this.onPageHide);
+    this.page.addEventListener('pageshow', this.onPageShow);
     this.page.addEventListener('visibilitychange', this.onVisibilityChange);
   }
 
@@ -74,18 +81,37 @@ export class TabSync {
 
   /** Says goodbye to the other tabs and stops listening. Safe to call more than once. */
   destroy() {
-    if (this.closed) return;
-    this.post({ type: 'bye', id: this.id });
-    this.closed = true;
-    clearInterval(this.heartbeat);
+    this.disconnect();
     this.page.removeEventListener('pagehide', this.onPageHide);
+    this.page.removeEventListener('pageshow', this.onPageShow);
     this.page.removeEventListener('visibilitychange', this.onVisibilityChange);
-    this.channel.onmessage = null;
-    this.channel.close();
   }
 
-  private readonly onPageHide = () => this.destroy();
+  private readonly onPageHide = () => this.disconnect();
+  /** Going back can restore the page from the back/forward cache with this object still alive. */
+  private readonly onPageShow = (event: PageTransitionEvent) => {
+    if (event.persisted) this.connect();
+  };
   private readonly onVisibilityChange = () => this.announce();
+
+  private connect() {
+    if (this.channel) return;
+    this.channel = this.openChannel();
+    this.channel.onmessage = (event) => this.receive(event.data);
+    this.heartbeat = setInterval(() => this.tick(), HEARTBEAT_MS);
+    this.announce();
+  }
+
+  private disconnect() {
+    if (!this.channel) return;
+    this.post({ type: 'bye', id: this.id });
+    clearInterval(this.heartbeat);
+    this.channel.onmessage = null;
+    this.channel.close();
+    this.channel = null;
+    this.peerMap.clear();
+    this.publish();
+  }
 
   private tick() {
     this.announce();
@@ -105,7 +131,7 @@ export class TabSync {
   }
 
   private post(message: TabMessage) {
-    if (!this.closed) this.channel.postMessage(message);
+    this.channel?.postMessage(message);
   }
 
   private receive(data: unknown) {

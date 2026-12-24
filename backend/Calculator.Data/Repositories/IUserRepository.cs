@@ -14,6 +14,8 @@ public interface IUserRepository
     /// <returns>The user with this email (case-insensitive), or <c>null</c>.</returns>
     Task<ApplicationUser?> FindByEmailAsync(string email, CancellationToken cancellationToken = default);
 
+    Task<ApplicationUser?> FindByIdAsync(string id, CancellationToken cancellationToken = default);
+
     /// <summary>How long a token from <see cref="GeneratePasswordResetTokenAsync"/> stays valid.</summary>
     TimeSpan PasswordResetTokenLifespan { get; }
 

@@ -13,6 +13,7 @@ Seeded dev accounts: `andrew.t@intobi.com` and `arty.l@intobi.com`, password `11
 ### Forgot password
 "Forgot password?" on the sign-in page issues a single-use reset link (ASP.NET Core Identity token, valid 30 minutes).
 Email delivery is simulated: the API returns the token and the page shows the link to copy or open, instead of emailing it.
+This only happens with `PasswordReset:ExposeResetToken` on, which is set for Development only; elsewhere no link is returned.
 The reset page checks the link first, then sets the new password (it must differ from the current one) and sends you back to sign in.
 
 ## Test

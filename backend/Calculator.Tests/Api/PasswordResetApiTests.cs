@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Calculator.Contracts;
 using Calculator.Contracts.Auth;
@@ -62,11 +63,41 @@ public sealed class PasswordResetApiTests : IDisposable
     }
 
     [Fact]
+    public async Task ResetPassword_EndsSessionsOpenedWithTheOldPassword()
+    {
+        var login = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest(Email, Password));
+        var session = (await login.Content.ReadFromJsonAsync<LoginResponse>())!;
+        using var otherBrowser = _factory.CreateClient();
+        otherBrowser.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
+        Assert.Equal(HttpStatusCode.OK, (await otherBrowser.GetAsync("/api/authors")).StatusCode);
+
+        var ticket = await ForgotAsync(Email);
+        Assert.Equal(HttpStatusCode.NoContent, (await ResetAsync(ticket.ResetToken!, "new-pass")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await otherBrowser.GetAsync("/api/authors")).StatusCode);
+    }
+
+    [Fact]
     public async Task ForgotPassword_UnknownEmail_Returns200WithoutALink()
     {
         var ticket = await ForgotAsync("nobody@example.com");
 
         Assert.Equal(new ForgotPasswordResponse(null, null), ticket);
+    }
+
+    [Theory]
+    [InlineData(Email)]
+    [InlineData("nobody@example.com")]
+    public async Task ForgotPassword_TokenNotExposed_AnswersTheSameForEveryEmail(string email)
+    {
+        using var factory = new ApiFactory(exposeResetToken: false);
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/auth/forgot-password", new ForgotPasswordRequest(email));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(new ForgotPasswordResponse(null, null),
+            await response.Content.ReadFromJsonAsync<ForgotPasswordResponse>());
     }
 
     [Theory]

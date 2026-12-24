@@ -82,6 +82,27 @@ describe('ResetPassword', () => {
     ]);
   });
 
+  it.each([
+    { status: 429, statusText: 'Too Many Requests' },
+    { status: 500, statusText: 'Server Error' },
+    { status: 0, statusText: 'Network Error' },
+  ])('offers a retry instead of rejecting the link on status $status', async (failure) => {
+    await open(LINK, 'none');
+    const url = '/api/auth/reset-password/validate';
+    const request = http.expectOne(url);
+    if (failure.status === 0) request.error(new ProgressEvent('error'), failure);
+    else request.flush(null, failure);
+    harness.detectChanges();
+
+    expect(root.querySelector('[role="alert"]')!.textContent).toContain('Could not check');
+    expect(root.textContent).not.toContain("This link can't be used");
+
+    root.querySelector<HTMLButtonElement>('button')!.click();
+    http.expectOne(url).flush(null, { status: 204, statusText: 'No Content' });
+    harness.detectChanges();
+    expect(root.querySelector('form')).not.toBeNull();
+  });
+
   it('shows the account email and validates the new password', async () => {
     await open(LINK);
     expect(field('Email').value).toBe('andrew@example.com');

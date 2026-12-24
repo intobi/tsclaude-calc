@@ -10,6 +10,7 @@ builder.Services
     .AddJwtAuthentication(builder.Configuration)
     .AddDtoMapping()
     .AddApiErrorHandling()
+    .AddTrustedProxies(builder.Configuration)
     .AddAuthRateLimiting()
     .AddFrontendCors()
     .AddOpenApi()
@@ -24,6 +25,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseCors(ServiceCollectionExtensions.FrontendCorsPolicy);
 app.UseRateLimiter();

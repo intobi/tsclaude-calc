@@ -2,11 +2,15 @@ using Calculator.Data.Entities;
 using Calculator.Data.Repositories;
 using Calculator.Services.Exceptions;
 using Calculator.Services.Models;
+using Calculator.Services.Options;
+using Microsoft.Extensions.Options;
 
 namespace Calculator.Services.Auth;
 
-internal class PasswordResetService(IUserRepository userRepository, TimeProvider timeProvider)
-    : IPasswordResetService
+internal class PasswordResetService(
+    IUserRepository userRepository,
+    TimeProvider timeProvider,
+    IOptions<PasswordResetOptions> options) : IPasswordResetService
 {
     /// <summary>Identity's error code for a wrong or expired token.</summary>
     private const string InvalidTokenErrorCode = "InvalidToken";
@@ -16,6 +20,12 @@ internal class PasswordResetService(IUserRepository userRepository, TimeProvider
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(email);
+
+        // Checked before the lookup, so known and unknown emails get the same answer in the same time.
+        if (!options.Value.ExposeResetToken)
+        {
+            return PasswordResetTicket.NoAccount;
+        }
 
         var user = await userRepository.FindByEmailAsync(email.Trim(), cancellationToken);
         if (user is null)

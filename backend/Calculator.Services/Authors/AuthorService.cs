@@ -71,8 +71,9 @@ internal class AuthorService(IAuthorRepository authorRepository, TimeProvider ti
 
     private void EnsureBornInThePast(DateOnly dateOfBirth)
     {
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
-        if (dateOfBirth > today)
+        // The form allows the user's local "today", so accept the latest date anywhere on Earth (UTC+14).
+        var latestToday = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime.AddHours(14));
+        if (dateOfBirth > latestToday)
         {
             throw new InvalidDateOfBirthException(dateOfBirth);
         }

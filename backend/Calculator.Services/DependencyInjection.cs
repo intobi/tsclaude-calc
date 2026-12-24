@@ -23,6 +23,8 @@ public static class DependencyInjection
             .Validate(o => o.ExpiryMinutes > 0, "Jwt:ExpiryMinutes must be positive")
             .ValidateOnStart();
 
+        services.Configure<PasswordResetOptions>(configuration.GetSection(PasswordResetOptions.SectionName));
+
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuthService, AuthService>();

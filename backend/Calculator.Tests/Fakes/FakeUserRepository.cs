@@ -23,6 +23,9 @@ internal class FakeUserRepository(ApplicationUser user, string password) : IUser
     public Task<ApplicationUser?> FindByEmailAsync(string email, CancellationToken cancellationToken = default) =>
         Task.FromResult(IsUser(email) ? user : null);
 
+    public Task<ApplicationUser?> FindByIdAsync(string id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(id == user.Id ? user : null);
+
     public Task<string> GeneratePasswordResetTokenAsync(ApplicationUser _)
     {
         var token = $"reset-token-{++_issuedTokens}";

@@ -57,19 +57,21 @@ public class AuthorServiceTests
             () => _service.CreateAsync(Author("Jane", "Austen", (Gender)42)));
     }
 
-    [Fact]
-    public async Task CreateAsync_AcceptsBirthToday()
+    [Theory]
+    [InlineData(14)]
+    [InlineData(15)] // already "today" in time zones far enough east of UTC
+    public async Task CreateAsync_AcceptsBirthToday(int day)
     {
-        var author = await _service.CreateAsync(Author("Jane", "Austen", dateOfBirth: new DateOnly(2026, 10, 14)));
+        var author = await _service.CreateAsync(Author("Jane", "Austen", dateOfBirth: new DateOnly(2026, 10, day)));
 
-        Assert.Equal(new DateOnly(2026, 10, 14), author.DateOfBirth);
+        Assert.Equal(new DateOnly(2026, 10, day), author.DateOfBirth);
     }
 
     [Fact]
     public async Task CreateAsync_RejectsBirthInTheFuture()
     {
         await Assert.ThrowsAsync<InvalidDateOfBirthException>(
-            () => _service.CreateAsync(Author("Jane", "Austen", dateOfBirth: new DateOnly(2026, 10, 15))));
+            () => _service.CreateAsync(Author("Jane", "Austen", dateOfBirth: new DateOnly(2026, 10, 16))));
         Assert.Empty(_repository.Authors);
     }
 

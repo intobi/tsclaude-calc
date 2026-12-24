@@ -27,7 +27,8 @@ public class AuthController(
 
     /// <remarks>
     /// Answers 200 for known and unknown emails alike. Email delivery is simulated: the reset token is
-    /// returned in the body instead of being emailed (see <see cref="ForgotPasswordResponse"/>).
+    /// returned in the body instead of being emailed (see <see cref="ForgotPasswordResponse"/>), but only when
+    /// <c>PasswordReset:ExposeResetToken</c> is on (Development); otherwise the body is always empty.
     /// </remarks>
     [HttpPost("forgot-password")]
     [EnableRateLimiting(ServiceCollectionExtensions.PasswordResetRateLimitPolicy)]

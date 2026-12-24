@@ -44,7 +44,8 @@ describe('Orbits', () => {
       providers: [
         {
           provide: TAB_SYNC_FACTORY,
-          useValue: () => new TabSync(channel, new EventTarget() as unknown as PageEvents, 'me'),
+          useValue: () =>
+            new TabSync(() => channel, new EventTarget() as unknown as PageEvents, 'me'),
         },
       ],
     }).compileComponents();

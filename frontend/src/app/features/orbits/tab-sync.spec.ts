@@ -26,9 +26,8 @@ describe('TabSync', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    channel = new FakeChannel();
     page = new EventTarget() as EventTarget & PageEvents;
-    sync = new TabSync(channel, page, 'me');
+    sync = new TabSync(() => (channel = new FakeChannel()), page, 'me');
   });
 
   afterEach(() => {
@@ -83,6 +82,36 @@ describe('TabSync', () => {
     page.dispatchEvent(new Event('pagehide'));
     expect(channel.sent).toEqual([{ type: 'bye', id: 'me' }]);
     expect(channel.closed).toBe(true);
+  });
+
+  it('reconnects when the page is restored from the back/forward cache', () => {
+    sync.setPosition({ x: 5, y: 6 });
+    channel.receive({ type: 'state', id: 'other', x: 1, y: 2 });
+    page.dispatchEvent(new Event('pagehide'));
+    expect(sync.peers()).toEqual([]);
+
+    const old = channel;
+    page.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    expect(channel).not.toBe(old);
+    expect(channel.sent).toEqual([{ type: 'state', id: 'me', x: 5, y: 6 }]);
+    channel.receive({ type: 'state', id: 'other', x: 3, y: 4 });
+    expect(sync.peers()).toEqual([{ id: 'other', x: 3, y: 4 }]);
+    vi.advanceTimersByTime(HEARTBEAT_MS);
+    expect(channel.sent.length).toBeGreaterThan(2);
+  });
+
+  it('keeps a hidden peer whose heartbeat is throttled to once per minute', () => {
+    channel.receive({ type: 'state', id: 'other', x: 1, y: 2 });
+    vi.advanceTimersByTime(60_000);
+    expect(sync.peers()).toHaveLength(1);
+  });
+
+  it('creates an id without crypto.randomUUID, which plain HTTP pages lack', () => {
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    const other = new TabSync(() => new FakeChannel(), page);
+    expect(other.id).not.toBe('');
+    other.destroy();
+    vi.unstubAllGlobals();
   });
 
   it('stops posting after destroy', () => {

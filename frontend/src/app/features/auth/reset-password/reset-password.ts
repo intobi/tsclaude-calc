@@ -17,9 +17,10 @@ import {
 /**
  * - `checking`: asking the API whether the link can still be used
  * - `ready`: the new password form is shown
+ * - `failed`: the check itself failed (rate limit, server or network); it can be retried
  * - `invalid`: the link is incomplete, wrong, already used or expired
  */
-type LinkState = 'checking' | 'ready' | 'invalid';
+type LinkState = 'checking' | 'ready' | 'failed' | 'invalid';
 
 @Component({
   selector: 'app-reset-password',
@@ -68,10 +69,19 @@ export class ResetPassword {
       this.rejectLink('This reset link is incomplete. Copy the whole link, or request a new one.');
       return;
     }
+    this.checkLink();
+  }
+
+  protected checkLink() {
+    if (!this.link) return;
+    this.state.set('checking');
     this.api.validateLink(this.link).subscribe({
       next: () => this.state.set('ready'),
-      error: (e: HttpErrorResponse) =>
-        this.rejectLink(apiErrorMessage(e, 'Could not check the reset link')),
+      error: (e: HttpErrorResponse) => {
+        this.linkError.set(apiErrorMessage(e, 'Could not check the reset link'));
+        // Only 400 says something about the link; after any other error it may still work.
+        this.state.set(e.status === 400 ? 'invalid' : 'failed');
+      },
     });
   }
 

@@ -20,6 +20,9 @@ public class UserRepository(
     public Task<ApplicationUser?> FindByEmailAsync(string email, CancellationToken cancellationToken = default) =>
         userManager.FindByEmailAsync(email);
 
+    public Task<ApplicationUser?> FindByIdAsync(string id, CancellationToken cancellationToken = default) =>
+        userManager.FindByIdAsync(id);
+
     public TimeSpan PasswordResetTokenLifespan => tokenOptions.Value.TokenLifespan;
 
     public Task<string> GeneratePasswordResetTokenAsync(ApplicationUser user) =>

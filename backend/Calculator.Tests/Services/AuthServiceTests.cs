@@ -12,7 +12,7 @@ public class AuthServiceTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 12, 9, 0, 0, TimeSpan.Zero);
     private const string Email = "user@example.com";
-    private static readonly ApplicationUser User = new() { Id = "user-1", Email = Email };
+    private static readonly ApplicationUser User = new() { Id = "user-1", Email = Email, SecurityStamp = "stamp-1" };
 
     private readonly AuthService _service;
 
@@ -41,6 +41,18 @@ public class AuthServiceTests
         var token = new JwtSecurityTokenHandler().ReadJwtToken(result.Token);
         Assert.Equal("test-issuer", token.Issuer);
         Assert.Contains(token.Claims, c => c.Type == ClaimTypes.NameIdentifier && c.Value == User.Id);
+        Assert.Contains(token.Claims, c => c.Type == AuthClaimTypes.SecurityStamp && c.Value == "stamp-1");
+    }
+
+    [Theory]
+    [InlineData("user-1", "stamp-1", true)]
+    [InlineData("user-1", "old-stamp", false)]
+    [InlineData("user-1", null, false)]
+    [InlineData("deleted-user", "stamp-1", false)]
+    [InlineData(null, "stamp-1", false)]
+    public async Task IsSessionValidAsync_NeedsTheCurrentStampOfAnExistingUser(string? userId, string? stamp, bool expected)
+    {
+        Assert.Equal(expected, await _service.IsSessionValidAsync(userId, stamp));
     }
 
     [Theory]

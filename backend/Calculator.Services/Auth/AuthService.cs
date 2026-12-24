@@ -19,4 +19,18 @@ internal class AuthService(IUserRepository userRepository, ITokenService tokenSe
         var (token, expiresAtUtc) = tokenService.CreateToken(user);
         return new AuthResult(token, user.Email!, expiresAtUtc);
     }
+
+    public async Task<bool> IsSessionValidAsync(
+        string? userId,
+        string? securityStamp,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(securityStamp))
+        {
+            return false;
+        }
+
+        var user = await userRepository.FindByIdAsync(userId, cancellationToken);
+        return user is not null && user.SecurityStamp == securityStamp;
+    }
 }

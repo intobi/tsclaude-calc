@@ -2,7 +2,9 @@ using Calculator.Data.Entities;
 using Calculator.Services.Auth;
 using Calculator.Services.Exceptions;
 using Calculator.Services.Models;
+using Calculator.Services.Options;
 using Calculator.Tests.Fakes;
+using Microsoft.Extensions.Options;
 
 namespace Calculator.Tests.Services;
 
@@ -16,8 +18,12 @@ public class PasswordResetServiceTests
 
     public PasswordResetServiceTests()
     {
-        _service = new PasswordResetService(_users, new FixedTimeProvider(Now));
+        _service = CreateService(exposeResetToken: true);
     }
+
+    private PasswordResetService CreateService(bool exposeResetToken) =>
+        new(_users, new FixedTimeProvider(Now),
+            Options.Create(new PasswordResetOptions { ExposeResetToken = exposeResetToken }));
 
     private async Task<string> RequestTokenAsync() => (await _service.RequestResetAsync(Email)).ResetToken!;
 
@@ -28,6 +34,14 @@ public class PasswordResetServiceTests
 
         Assert.False(string.IsNullOrEmpty(ticket.ResetToken));
         Assert.Equal(Now.UtcDateTime.AddMinutes(30), ticket.ExpiresAtUtc);
+    }
+
+    [Fact]
+    public async Task RequestResetAsync_TokenNotExposed_ReturnsNoAccountForAKnownEmail()
+    {
+        var service = CreateService(exposeResetToken: false);
+
+        Assert.Same(PasswordResetTicket.NoAccount, await service.RequestResetAsync(Email));
     }
 
     [Fact]

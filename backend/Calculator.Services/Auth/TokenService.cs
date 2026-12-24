@@ -20,6 +20,7 @@ internal class TokenService(IOptions<JwtOptions> jwtOptions, TimeProvider timePr
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id),
             new Claim(ClaimTypes.Email, user.Email!),
+            new Claim(AuthClaimTypes.SecurityStamp, user.SecurityStamp!),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
         };
 
